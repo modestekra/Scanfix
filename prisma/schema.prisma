@@ -1,0 +1,105 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  name      String?
+  password  String?
+  role      String   @default("USER") // "USER", "ADMIN", "SUPER_ADMIN"
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  
+  documents UserDocument[]
+}
+
+model Document {
+  id          String   @id @default(cuid())
+  filename    String
+  originalName String
+  filePath    String
+  fileSize    Int
+  mimeType    String
+  uploadedAt  DateTime @default(now())
+  
+  ocrText     OCRText?
+  documentType DocumentType?
+  categoryLinks DocumentCategoryLink[]
+  userDocuments UserDocument[]
+  
+  @@map("documents")
+}
+
+model OCRText {
+  id         String   @id @default(cuid())
+  documentId String   @unique
+  extractedText String
+  confidence Float?
+  processedAt DateTime @default(now())
+  
+  document   Document @relation(fields: [documentId], references: [id])
+  
+  @@map("ocr_texts")
+}
+
+model DocumentType {
+  id          String   @id @default(cuid())
+  name        String   // e.g., "invoice", "contract", "receipt", "id_card"
+  description String?
+  confidence  Float?
+  documentId  String   @unique
+  
+  document    Document @relation(fields: [documentId], references: [id])
+  
+  @@map("document_types")
+}
+
+model DocumentCategory {
+  id          String   @id @default(cuid())
+  name        String   // e.g., "financial", "legal", "personal", "business"
+  description String?
+  color       String?  // For UI display
+  
+  documents   DocumentCategoryLink[]
+  
+  @@map("document_categories")
+}
+
+model DocumentCategoryLink {
+  id           String   @id @default(cuid())
+  documentId   String
+  categoryId   String
+  assignedAt   DateTime @default(now())
+  
+  document     Document @relation(fields: [documentId], references: [id])
+  category     DocumentCategory @relation(fields: [categoryId], references: [id])
+  
+  @@unique([documentId, categoryId])
+  @@map("document_category_links")
+}
+
+model UserDocument {
+  id           String   @id @default(cuid())
+  userId       String
+  documentId   String
+  uploadedAt   DateTime @default(now())
+  lastAccessed DateTime?
+  
+  user         User     @relation(fields: [userId], references: [id])
+  document     Document @relation(fields: [documentId], references: [id])
+  
+  @@unique([userId, documentId])
+  @@map("user_documents")
+}
